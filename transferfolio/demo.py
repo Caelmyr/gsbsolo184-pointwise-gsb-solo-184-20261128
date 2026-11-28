@@ -24,10 +24,18 @@ def sampled_card(index):
     for ax in (145,325):
         well=(x-ax)**2+(y-155)**2<=10**2
         plate[well]=[44,46,47]
-    red_y=203 if index==1 else 107
-    blue_x=208 if index in (1,2) else 262
-    plate[(x-235)**2+(y-red_y)**2<=6**2]=[206,56,54]
-    plate[(x-blue_x)**2+(y-155)**2<=6**2]=[62,91,208]
+    # Each frame keeps the same fixed red and blue detector sites and carries one
+    # mark of each colour; the empty partner site is measured plain stock, not a
+    # missing mark. The sites lie on the card's symmetry axes, so several hole
+    # isometries remain geometrically admissible. That ambiguity is reported
+    # honestly as "pending-evidence" rather than forcing a single orientation;
+    # general-position sites (covered by the unit tests) separate all four.
+    red_xy=((235,107),(235,203),(235,203),(235,107))
+    blue_xy=((262,155),(262,155),(208,155),(262,155))
+    rx,ry=red_xy[index]
+    bx,by=blue_xy[index]
+    plate[(x-rx)**2+(y-ry)**2<=6**2]=[206,56,54]
+    plate[(x-bx)**2+(y-by)**2<=6**2]=[62,91,208]
     scuff=(x-110)**2+(y-189)**2<64
     plate[scuff]=[65,59,62]
     for px,color in ((72,[53,107,153]),(391,[169,101,74]),(408,[98,144,121])):

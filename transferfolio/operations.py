@@ -32,9 +32,9 @@ class Operation:
 
 TOOLS = OrderedDict([
     ("datum-ledger", Operation("Transfer datum ledger", "Transfer card datum", 1, 1, "line", datum_witness.datum_ledger,
-                                {"hole_ceiling":.18,"channel_gap":42}, "selection", "original pixels")),
+                                {"hole_ceiling":.18,"channel_gap":42,"intended_use":"archive-original"}, "selection", "original pixels")),
     ("mark-review", Operation("Transfer mark review", "Transfer card datum", 2, 2, "none", datum_witness.transfer_review,
-                               {}, "selection", "original pixels")),
+                               {"hole_tolerance_px":1.}, "selection", "original pixels")),
     ("datum-row", Operation("Native datum row", "Transfer card datum", 1, 1, "line", datum_witness.native_mark_row,
                              {"channel_gap":42}, "selection", "linear light")),
     ("film-spots", Operation("Native transfer film marks", "Transfer stock", 1, 1, "polygon", film_care.film_spots,

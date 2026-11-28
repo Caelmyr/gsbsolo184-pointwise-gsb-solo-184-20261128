@@ -9,7 +9,9 @@ const labels = {
   min_change:"Minimum crossing contrast", shift_x:"Horizontal shift (px)", shift_y:"Vertical shift (px)",
   second_shift_x:"Second photo horizontal shift (px)", second_shift_y:"Second photo vertical shift (px)",
   overlap_difference:"Overlap light difference", dark_limit:"Maximum groove light",
-  hole_ceiling:"Maximum hole light", channel_gap:"Minimum material channel separation", film_light_floor:"Film light floor", film_change_limit:"Minimum film light change", dark_floor:"Dark film mark limit", band_px:"Film band depth",
+  hole_ceiling:"Maximum hole light", channel_gap:"Minimum material channel separation", intended_use:"Saved physical use",
+  hole_tolerance_px:"Hole and mark fit tolerance (px)",
+  film_light_floor:"Film light floor", film_change_limit:"Minimum film light change", dark_floor:"Dark film mark limit", band_px:"Film band depth",
   gap_ceiling:"Dark gap light threshold",
   cell_px:"Section cell size (px)", rim_px:"Optical border width (px)", minimum_light:"Minimum original light",
   descriptor:"Image cue", radius:"Sampling radius (px)", gain_limit:"Maximum channel gain",
@@ -262,7 +264,8 @@ async function listSpots() {
 }
 function configureField(key, initial) {
   const label = make("label", itemLabel(key), "field");
-  const options = {descriptor:["blue_trace","copper_tone","shade"], model:["translation","rigid","affine"], palette:Object.keys(palettes)};
+  const options = {descriptor:["blue_trace","copper_tone","shade"], model:["translation","rigid","affine"],
+    intended_use:["archive-original","imprint-transfer"], palette:Object.keys(palettes)};
   const entry = options[key] ? make("select") : make("input");
   if (options[key]) entry.append(...options[key].map(value => option(value,value)));
   if (typeof initial === "number") {

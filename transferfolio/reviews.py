@@ -19,6 +19,13 @@ def eligibility(result, arrays):
             "evidence_revision": result.fingerprint,
             "reason": decision.get("reason") or "The operation did not meet its measurement requirements.",
         }
+    verdict = result.report.get("isometry_verdict")
+    if isinstance(verdict, dict) and verdict.get("outcome") != "verify-finding":
+        return {
+            "eligible": False,
+            "evidence_revision": result.fingerprint,
+            "reason": verdict.get("reason") or "The transfer mark review did not reach a verify finding.",
+        }
     plane = arrays["main"]
     support = arrays["support"].astype(bool)
     usable = int(np.count_nonzero(support & np.isfinite(plane)))
