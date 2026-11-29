@@ -11,6 +11,8 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from .archive import create_exchange, public_check, verify_exchange
 from .demo import TRAINING_LABEL, TRAINING_SOURCE, survey_frames
+from .dual_demo import DUAL_LABEL, DUAL_SOURCE, dual_scene_frames
+from . import lensfilm
 from .export import capture_uploads, encoded_csv, fields_for, graphic, grid_csv
 from .frame import Scene, from_upload
 from .fieldreport import field_sheets
@@ -122,6 +124,15 @@ def create_app(data_root=None):
     @app.post("/api/workspaces/demo")
     def demo():
         workspace = store.create_demo(TRAINING_SOURCE, TRAINING_LABEL, "Procedural transfer cards and independently captured mark witnesses", survey_frames())
+        return jsonify(workspace)
+
+    @app.post("/api/workspaces/dual-demo")
+    def dual_demo():
+        workspace = store.create_demo(
+            DUAL_SOURCE, DUAL_LABEL,
+            "Procedural dual-scene lenticular lightbox paintings and strip-film orders",
+            dual_scene_frames(),
+        )
         return jsonify(workspace)
 
     @app.get("/api/workspaces/<workspace_id>")
@@ -343,6 +354,49 @@ def create_app(data_root=None):
         spots = store.spot_readings(capture_id)
         return jsonify(replay_spots(store.load_frame(capture), spots))
 
+    @app.get("/api/results/<result_id>/dual-film.png")
+    def dual_film_png(result_id):
+        result = store.find_result(result_id)
+        if result.operation not in ("dual-film-ledger", "dual-film-verify"):
+            raise InputError("This finding is not a dual-scene strip-film order.")
+        arrays = store.load_result_arrays(result)
+        key = request.args.get("plane", "film")
+        if result.operation == "dual-film-ledger":
+            allowed = {"film": "film", "u": "u_strip", "v": "v_strip"}
+        else:
+            allowed = {"film": "actual_strip", "u": "actual_strip", "v": "actual_strip"}
+        if key not in allowed:
+            raise InputError("Choose the film, U strip or V strip plane.")
+        plane = arrays.get(allowed[key])
+        if plane is None or plane.dtype.kind not in "iub":
+            raise MissingRecord("The saved strip plane is unavailable.")
+        return download(lensfilm.film_png(plane), "image/png", f"{result.operation}-strip-film.png")
+
+    @app.get("/api/results/<result_id>/dual-view.png")
+    def dual_view_png(result_id):
+        result = store.find_result(result_id)
+        if result.operation not in ("dual-film-ledger", "dual-film-verify"):
+            raise InputError("This finding is not a dual-scene strip-film order.")
+        arrays = store.load_result_arrays(result)
+        side = request.args.get("side", "left")
+        plane_name = {"left": "left_grey", "right": "right_grey"}.get(side)
+        if plane_name is None:
+            raise InputError("Choose the left or right visitor view.")
+        plane = arrays.get(plane_name)
+        if plane is None:
+            raise MissingRecord("The saved visitor view is unavailable.")
+        rgb = lensfilm.linear_to_display(plane)
+        return download(lensfilm.png_encode(rgb), "image/png", f"{result.operation}-{side}-view.png")
+
+    @app.get("/api/results/<result_id>/dual-film.csv")
+    def dual_film_csv(result_id):
+        result = store.find_result(result_id)
+        if result.operation != "dual-film-ledger":
+            raise InputError("Only a saved strip-film ledger carries the printable strip table.")
+        guidance = result.report.get("guidance", {})
+        card = lensfilm.parse_workcard({"workcard": guidance.get("workcard")})
+        return download(lensfilm.strip_csv(guidance.get("layout"), card), "text/csv",
+                        f"{result.operation}-strip-positions.csv")
 
     return app
 

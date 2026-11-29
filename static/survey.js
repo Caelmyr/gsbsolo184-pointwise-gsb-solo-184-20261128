@@ -10,6 +10,8 @@ const labels = {
   second_shift_x:"Second photo horizontal shift (px)", second_shift_y:"Second photo vertical shift (px)",
   overlap_difference:"Overlap light difference", dark_limit:"Maximum groove light",
   hole_ceiling:"Maximum hole light", channel_gap:"Minimum material channel separation", film_light_floor:"Film light floor", film_change_limit:"Minimum film light change", dark_floor:"Dark film mark limit", band_px:"Film band depth",
+  half_grey_tolerance:"Half-grey tolerance", black_code:"Photographed black code", clear_code:"Photographed clear code",
+  first_strip:"First micro strip [x, y]", workcard:"Dual-scene work card", film_plan:"Saved strip-film order", scene_sides:"Capture scene sides",
   gap_ceiling:"Dark gap light threshold",
   cell_px:"Section cell size (px)", rim_px:"Optical border width (px)", minimum_light:"Minimum original light",
   descriptor:"Image cue", radius:"Sampling radius (px)", gain_limit:"Maximum channel gain",
@@ -290,6 +292,8 @@ function updateFields() {
     "datum-row":"Mark two ends of an original material row.",
     "film-ledger":"Mark two corners of the original coating patch.",
     "film-repeat":"Choose a saved film patch or mark another fixed area.",
+    "dual-film-ledger":"Pick the left and right painting captures; the work card supplies origin, cell size, 0–8 grey codes and teaching cell.",
+    "dual-film-verify":"Choose the saved strip-film order and the worker's re-shot exposed film photo.",
   }[operation()] || instructions[tool.drawing];
   element("parameter-fields").replaceChildren(...Object.entries(tool.defaults).map(([field, value]) => configureField(field,value)));
   element("advanced").value = "";
@@ -304,6 +308,9 @@ function updateFields() {
     "datum-row":{points:[[116,155],[350,155]],row:155},
     "film-ledger":{points:[[286,67],[398,97]]},
     "film-repeat":{points:[[286,67],[398,97]]},
+    "dual-film-ledger":{workcard:{origin_x:72,origin_y:66,cell_width:40,cell_height:28,columns:8,rows:6,
+      grey_codes:[0.04,0.145,0.25,0.355,0.46,0.565,0.67,0.775,0.88],detail_cell:[3,3]}},
+    "dual-film-verify":{first_strip:[72,66],black_code:0.04,clear_code:0.88,half_grey_tolerance:0.12},
   };
   element("advanced").placeholder = JSON.stringify(examples[operation()] || {});
   configureControlPatches(state.current?.measurement.synthetic && examples[operation()]);
@@ -355,6 +362,8 @@ const savedInput = {
     readout:guide => guide.bounds_xyxy.join(", ")},
   "film-repeat": {source:"film-ledger", parameter:"film_finding", label:"Saved transfer film",
     readout:guide => guide.bounds_xyxy.join(", ")},
+  "dual-film-verify": {source:"dual-film-ledger", parameter:"film_plan", label:"Saved strip-film order",
+    readout:guide => `${guide.workcard.columns}×${guide.workcard.rows} cells · L ${guide.left_total_error} / R ${guide.right_total_error}`},
 };
 
 function updateSavedOriginalField() {
@@ -372,6 +381,11 @@ function updateSavedOriginalField() {
   if (available.some(item => item.id === previous)) select.value = previous;
 }
 
+function dualFilmGuide(item) {
+  const guide = item?.report?.guidance;
+  return guide?.workcard ? guide : null;
+}
+
 function useSavedOriginal(params) {
   const config = savedInput[operation()];
   const id = element("saved-original").value;
@@ -386,6 +400,12 @@ function useSavedOriginal(params) {
     throw new Error("Choose a repeat on the same detector grid, pixel spacing and orientation.");
   }
   params[config.parameter] = guide;
+  if (operation() === "dual-film-verify") {
+    const wc = guide.workcard;
+    params.first_strip = [wc.origin_x, wc.origin_y];
+    params.black_code = wc.grey_codes[0];
+    params.clear_code = wc.grey_codes[wc.grey_codes.length - 1];
+  }
   return source.id;
 }
 
@@ -402,7 +422,7 @@ function inputForMeasurement(save) {
     params[input.dataset.parameter] = input.type === "number" ? Number(input.value) : input.value;
   }
   const custom = element("advanced").value.trim();
-  if (custom || ["overlap","classify","scale"].includes(operation())) {
+  if (custom || ["overlap","classify","scale","dual-film-ledger","dual-film-verify"].includes(operation())) {
     const advanced = JSON.parse(custom || element("advanced").placeholder);
     if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced parameters must be a JSON object.");
     Object.assign(params, advanced);
@@ -568,6 +588,19 @@ function updateEvidenceLinks() {
   element("download-plate").href = resURL(id,"plate.png") + "?" + settings(selected);
   element("download-grid").href = resURL(id,"grid.csv");
   element("download-table").href = resURL(id,"table.csv") + "?" + settings({name:element("table-choice").value});
+  const dual = ["dual-film-ledger","dual-film-verify"].includes(state.active.operation);
+  element("dual-film-downloads").hidden = !dual;
+  if (dual) {
+    element("download-film").href = resURL(id,"dual-film.png") + "?plane=film";
+    element("download-u-strip").href = resURL(id,"dual-film.png") + "?plane=u";
+    element("download-v-strip").href = resURL(id,"dual-film.png") + "?plane=v";
+    element("download-left-view").href = resURL(id,"dual-view.png") + "?side=left";
+    element("download-right-view").href = resURL(id,"dual-view.png") + "?side=right";
+    const csv = element("download-strip-csv");
+    const isLedger = state.active.operation === "dual-film-ledger";
+    csv.hidden = !isLedger;
+    if (isLedger) csv.href = resURL(id,"dual-film.csv");
+  }
 }
 async function review(status) {
   const data = state.active;
@@ -621,6 +654,13 @@ click("open-demo",async () => {
   await listSurveys();
   await loadSurvey(survey.id);
   notice("Demo strip ready.");
+});
+click("open-dual-demo",async () => {
+  notice("Opening the dual-scene lightbox…");
+  const survey = await fetchJSON("/api/workspaces/dual-demo",json({}));
+  await listSurveys();
+  await loadSurvey(survey.id);
+  notice("Dual-scene lightbox D-9 ready.");
 });
 click("new-survey",() => element("survey-dialog").showModal());
 click("upload-capture",() => element("upload-dialog").showModal());

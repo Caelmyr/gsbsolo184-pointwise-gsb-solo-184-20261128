@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import colour, colour_change, cover, contours, inlets, lineaments, datum_witness, film_care, mosaic, patch_grid, native_check, objects, optical_quality, quality, reflectance, registration, render, routes, scale, texture, transects
+from . import colour, colour_change, cover, contours, inlets, lineaments, datum_witness, film_care, lensfilm, mosaic, patch_grid, native_check, objects, optical_quality, quality, reflectance, registration, render, routes, scale, texture, transects
 from .store import hash_data, json_text
 from .values import InputError, mapping, record_id, sequence
 
@@ -49,6 +49,10 @@ TOOLS = OrderedDict([
                                {"cell_px":14}, "selection", "Lab lightness")),
     ("film-change", Operation("Paired transfer film change", "Transfer stock", 2, 2, "polygon", film_care.film_change,
                               {"film_change_limit":.09}, "selection", "linear light difference")),
+    ("dual-film-ledger", Operation("Transfer film ledger", "Dual-scene strip film", 2, 2, "none", lensfilm.plan_dual_film,
+                                   {}, None, "ink grade")),
+    ("dual-film-verify", Operation("Transfer film repeat", "Dual-scene strip film", 1, 1, "none", lensfilm.verify_exposed_film,
+                                   {"half_grey_tolerance":.12}, None, "ink grade")),
     ("transect", Operation("Cross-boundary profile", "Inspection scan", 1, 1, "line", transects.transect,
                           {"spacing_mm": .012, "half_width_mm": .024, "blue_trace_threshold": .02, "min_change": .019}, "edge", "relative cue")),
     ("boundary-compare", Operation("Compare boundary transects", "Inspection scan", 2, 2, "line", transects.boundary_difference,
